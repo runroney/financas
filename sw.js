@@ -1,6 +1,6 @@
 // Guarda o app no aparelho pra abrir sem internet.
 // Ao mudar algum arquivo do app, troque a versao abaixo.
-var CACHE = 'financas-v1-2';
+var CACHE = 'financas-v1-3';
 var ARQUIVOS = ['./', './index.html', './config.js', './supabase.js', './xlsx.js', './pdf.min.js', './pdf.worker.min.js', './seed.json', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));

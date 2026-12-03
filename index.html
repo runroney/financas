@@ -135,7 +135,7 @@ details summary{color:var(--cor);font-weight:600;font-size:14px;padding:6px 0}
 <script>
 (function(){
 'use strict';
-var VERSAO='1.2', GEN_FROM='2026-12', KEY='fin_v1';
+var VERSAO='1.3', GEN_FROM='2026-12', KEY='fin_v1';
 var CFG=window.APP_CONFIG||{};
 var MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 var MS=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -187,15 +187,15 @@ var CATS=[
  ['Impostos e taxas',/iptu|ipva|detran|multa|imposto|\btaxa|anuidade|\biof\b|juros|encargo/i],
  ['Contas e serviços',/energisa|energia|[aá]guas?\b|sanesul|guariroba|internet|\bnet\b|\bclaro\b|\btim\b|\bvivo\b|\boi\b|telefon|condom[ií]nio|\bpax\b|seguro|plano de|funeral/i],
  ['Assinaturas',/netflix|spotify|prime video|amazon prime|disney|hbo|\bmax\b|youtube|deezer|apple\.com|google (one|play|storage)|globoplay|paramount|claude|openai|chatgpt|icloud|microsoft|adobe|canva|assinatura/i],
- ['Saúde',/farm[aá]cia|drog|raia|pacheco|pague menos|hospital|cl[ií]nica|laborat|unimed|odonto|dent[ai]|consulta|exame|sa[uú]de/i],
+ ['Saúde',/farm[aá]|drog|raia|pacheco|pague menos|hospital|cl[ií]nica|laborat|unimed|odonto|dent[ai]|consulta|exame|sa[uú]de/i],
  ['Educação',/escola|col[eé]gio|faculdade|curso|udemy|alura|livraria|funlec|mensalidade|educa/i],
- ['Mercado',/mercado(?! pago| ?livre)|supermerc|atacad|assa[ií]\b|carrefour|\bextra\b|hortifruti|a[cç]ougue|sacol[aã]o|comper|angeloni|bretas|\bbig\b/i],
+ ['Mercado',/mercado(?! pago| ?livre)|tempero|minimos|mercearia|emp[oó]rio|feira|supermerc|atacad|assa[ií]\b|carrefour|\bextra\b|hortifruti|a[cç]ougue|sacol[aã]o|comper|angeloni|bretas|\bbig\b/i],
  ['Alimentação',/ifood|restaurante|lanchonete|pizza|burger|mc ?donald|padaria|caf[eé]|sorvet|a[cç]a[ií]|churrasc|sushi|rappi|outback|lanche|pastel|bar e|\bbar\b|cantina|a[cç]ai/i],
  ['Transporte',/\buber\b|99 ?(app|pop|taxi)|posto|combust|\bshell\b|ipiranga|petrobras|estaciona|ped[aá]gio|sem parar|conectcar|auto ?pe[cç]as|oficina|mec[aâ]nic|borracharia|lava ?jato/i],
  ['Compras online',/amazon|mercado ?livre|mercadolivre|shopee|shein|aliexpress|temu|americanas|kabum|aliexp/i],
  ['Vestuário',/renner|c&a|riachuelo|zara|marisa|hering|nike|adidas|cal[cç]ad|roupa|\bmoda\b|boutique|centauro|decathlon/i],
- ['Casa',/leroy|telhanorte|tok ?&? ?stok|madeira|ferrament|constru|m[oó]veis|casas bahia|magazine|magalu|colch|decora|utilidades|\betna\b/i],
- ['Lazer e viagem',/cinema|cinemark|ingresso|sympla|hotel|airbnb|booking|latam|\bgol\b|\bazul\b|decolar|viagem|clube|parque|\bshow\b|jogo/i],
+ ['Casa',/g[aá]s de cozinha|botij[aã]o|leroy|telhanorte|tok ?&? ?stok|madeira|ferrament|constru|m[oó]veis|casas bahia|magazine|magalu|colch|decora|utilidades|\betna\b/i],
+ ['Lazer e viagem',/bike|ciclo|cinema|cinemark|ingresso|sympla|hotel|airbnb|booking|latam|\bgol\b|\bazul\b|decolar|viagem|clube|parque|\bshow\b|jogo/i],
  ['Pets',/\bpet\b|petz|cobasi|ra[cç][aã]o|veterin/i],
  ['Beleza',/barbear|cabelei|sal[aã]o|est[eé]tica|botic[aá]rio|natura|perfum|sephora/i]
 ];
@@ -386,10 +386,14 @@ function parseFatura(linhas){
     else{mp=desc.match(/\s(\d{1,2})\/(\d{1,2})$/);if(mp&&+mp[2]>=2&&+mp[1]<=+mp[2]){pn=+mp[1];pt=+mp[2];desc=desc.replace(mp[0],'')}}
     if(pt&&(pn>pt||pt<2)){pn=null;pt=null}
     desc=desc.replace(/\s*[-–|·]\s*$/,'').replace(/^[-–|·\s]+/,'').replace(/\s+/g,' ').trim();
-    var valor=u2.v,neg=u2.neg||/estorno|cr[eé]dito de|devolu/i.test(desc);if(neg)valor=-valor;
+    var raw=u2.neg?-u2.v:u2.v,credito=/estorno|cr[eé]dito de|devolu/i.test(desc);
+    desc=desc.replace(/\s*\+\s*$/,'').replace(/\(\s*\)/g,'').replace(/\s+/g,' ').trim();
     var pag=/pagamento|pgto|saldo/i.test(desc)&&!/parcela/i.test(desc);
-    r.itens.push({dia:d.dia,mes:d.mes,desc:desc||'Compra',valor:valor,pn:pn,pt:pt,on:!pag,cat:categoria(desc)});
+    r.itens.push({dia:d.dia,mes:d.mes,desc:desc||'Compra',raw:raw,credito:credito,valor:0,pn:pn,pt:pt,on:!pag,cat:categoria(desc)});
   }
+  var nn=r.itens.filter(function(x){return x.raw<0}).length,inverte=r.itens.length>0&&nn>r.itens.length*0.5;
+  r.itens.forEach(function(x){var b=inverte?-x.raw:x.raw;x.valor=x.credito?-Math.abs(b):b});
+  r.invertido=inverte;
   return r;
 }
 function abreImportar(){
@@ -443,7 +447,8 @@ function confirmaImportacao(){
   l.forEach(function(x){novoItem({tipo:'detalhe',credor:x.desc,valor:x.valor,venc_dia:x.dia,mes:mes,obs:x.cat,origem:'fatura:'+car,grupo_id:'fat-'+mes+'-'+car,parcela_n:x.pn,parcela_total:x.pt,pago:false})});
   var tocados={};
   limpaDetalhes(function(x){var ok=x.origem==='prev:'+car&&x.grupo_id==='prev-'+car+'-'+mes;if(ok)tocados[x.mes]=1;return ok});
-  if($('im-prev').checked){
+  var criaPrev=$('im-prev').checked;
+  if(criaPrev){
     l.forEach(function(x){
       if(x.pn&&x.pt&&x.pn<x.pt)for(var k=1;k<=x.pt-x.pn;k++){var m=addM(mes,k);tocados[m]=1;novoItem({tipo:'detalhe',credor:x.desc,valor:x.valor,venc_dia:x.dia,mes:m,obs:x.cat,origem:'prev:'+car,grupo_id:'prev-'+car+'-'+mes,parcela_n:x.pn+k,parcela_total:x.pt})}
     });
@@ -453,7 +458,8 @@ function confirmaImportacao(){
   it.valor=tot;if(it.obs==='previsto pelas parcelas')it.obs=null;touchI(it);
   Object.keys(tocados).forEach(function(m){if(m!==mes)ajustaCartaoPrev(m,car)});
   cur=mes;tab='mes';fecha();render();
-  toast('Fatura importada: '+l.length+' compras, total '+brl(tot));
+  var np=l.filter(function(x){return x.pn&&x.pt&&x.pn<x.pt}).length,ms=Object.keys(tocados).filter(function(m){return m!==mes}).sort();
+  toast('Fatura importada: '+l.length+' compras, total '+brl(tot)+(np&&criaPrev&&ms.length?'. Parcelas previstas em '+ms.length+' meses (até '+nomeMes(ms[ms.length-1])+')':''));
 }
 
 /* ---------- janela (sheet) ---------- */
